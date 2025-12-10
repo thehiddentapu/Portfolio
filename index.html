@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ansh Gupta — Full Stack Developer & AI Engineer</title>
+    <meta name="description" content="Ansh Gupta - Full Stack Developer specializing in Next.js, AI Integration, and 3D Web Experiences">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/three@0.157.0/build/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0a0a0a;
+            --text: #ffffff;
+            --border: rgba(255, 255, 255, 0.1);
+            --accent: #00ff88;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow-x: hidden;
+            cursor: none;
+        }
+
+        /* CUSTOM CURSOR */
+        .cursor {
+            position: fixed; width: 20px; height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            border-radius: 50%; pointer-events: none;
+            z-index: 10000; transition: all 0.15s ease;
+            mix-blend-mode: difference;
+        }
+        .cursor.active { transform: scale(2.5); background: rgba(255, 255, 255, 0.2); }
+
+        /* FILM GRAIN */
+        .grain {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; opacity: 0.03; z-index: 9999;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* GLITCH LOADER */
+        .loader {
+            position: fixed; inset: 0; background: #000; z-index: 99999;
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+        }
+
+        .glitch-text {
+            font-size: clamp(3rem, 12vw, 10rem);
+            font-weight: 900;
+            color: #fff;
+            position: relative;
+            letter-spacing: -0.05em;
+        }
+
+        .glitch-text::before,
+        .glitch-text::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .glitch-text::before {
+            left: 2px;
+            text-shadow: -2px 0 #ff00de;
+            clip: rect(24px, 550px, 90px, 0);
+            animation: glitch-anim 2s infinite linear alternate-reverse;
+        }
+
+        .glitch-text::after {
+            left: -2px;
+            text-shadow: -2px 0 #00fff9;
+            clip: rect(85px, 550px, 140px, 0);
+            animation: glitch-anim 2s infinite linear alternate;
+        }
+
+        @keyframes glitch-anim {
+            0% { clip: rect(61px, 9999px, 60px, 0); }
+            10% { clip: rect(33px, 9999px, 144px, 0); }
+            20% { clip: rect(106px, 9999px, 32px, 0); }
+            30% { clip: rect(85px, 9999px, 89px, 0); }
+            40% { clip: rect(14px, 9999px, 76px, 0); }
+            50% { clip: rect(128px, 9999px, 22px, 0); }
+            60% { clip: rect(41px, 9999px, 53px, 0); }
+            70% { clip: rect(98px, 9999px, 17px, 0); }
+            80% { clip: rect(7px, 9999px, 104px, 0); }
+            90% { clip: rect(65px, 9999px, 81px, 0); }
+            100% { clip: rect(23px, 9999px, 95px, 0); }
+        }
+
+        .scanline {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.8);
+            animation: scan 2s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+
+        /* WEBGL BG */
+        #webgl-bg {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%; z-index: 0; opacity: 0;
+        }
+
+        section { position: relative; z-index: 1; }
+
+        /* HERO */
+        .hero {
+            min-height: 100vh; 
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 4rem;
+            padding: 0 8%; 
+            position: relative;
+        }
+
+        .hero-content {
+            max-width: 800px;
+        }
+
+        .hero-label {
+            font-family: 'JetBrains Mono', monospace; font-size: 0.85rem;
+            color: #666; letter-spacing: 0.3em; margin-bottom: 2rem;
+            display: flex; align-items: center; gap: 1rem;
+        }
+        .hero-label::before {
+            content: ''; width: 40px; height: 1px; background: var(--accent);
+        }
+
+        h1 {
+            font-size: clamp(4rem, 13vw, 16rem); font-weight: 900;
+            line-height: 0.8; letter-spacing: -0.04em; margin-bottom: 1.5rem;
+        }
+        h1 span {
+            display: block;
+            background: linear-gradient(90deg, #fff 0%, #666 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-subtitle {
+            font-size: clamp(1.1rem, 2vw, 1.6rem); 
+            color: #888;
+            max-width: 500px; 
+            line-height: 1.5; 
+            margin-bottom: 1.5rem;
+            font-weight: 400;
+        }
+
+        .learning-badge {
+            display: inline-block;
+            padding: 0.8rem 1.5rem;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--accent);
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent);
+            margin-bottom: 2.5rem;
+            animation: pulse-border 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-border {
+            0%, 100% { border-color: var(--accent); box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.4); }
+            50% { border-color: rgba(0, 255, 136, 0.6); box-shadow: 0 0 0 8px rgba(0, 255, 136, 0); }
+        }
+
+        .cta-buttons { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+        .btn {
+            padding: 1.2rem 2.5rem; font-weight: 700; font-size: 0.9rem;
+            text-transform: uppercase; text-decoration: none;
+            letter-spacing: 0.1em; transition: all 0.3s; display: inline-block;
+        }
+        .btn-primary {
+            background: #fff; color: #000; border: 2px solid #fff;
+        }
+        .btn-primary:hover { background: transparent; color: #fff; }
+        .btn-secondary {
+            background: transparent; color: #fff; border: 2px solid #fff;
+        }
+        .btn-secondary:hover { background: #fff; color: #000; }
+
+        /* INTERACTIVE WIDGETS IN EMPTY SPACE */
+        .hero-widgets {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            padding-right: 2rem;
+        }
+
+        /* 1. LIVE CLOCK */
+        .widget {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 2rem;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .widget::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            transition: 0.5s;
+        }
+
+        .widget:hover::before {
+            left: 100%;
+        }
+
+        .widget:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--accent);
+            transform: translateX(-5px);
+        }
+
+        .clock-widget {
+            text-align: center;
+        }
+
+        .clock-time {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 3rem;
+            font-weight: 700;
+            color: var(--accent);
+            letter-spacing: 0.05em;
+        }
+
+        .clock-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: #666;
+            letter-spacing: 0.2em;
+            margin-top: 0.5rem;
+            text-transform: uppercase;
+        }
+
+        /* 2. ANIMATED STATS */
+        .stats-widget {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #fff;
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            color: #666;
+            letter-spacing: 0.1em;
+            margin-top: 0.5rem;
+            text-transform: uppercase;
+        }
+
+        /* 3. QUICK LINKS */
+        .links-widget {
+            display: flex;
+            justify-content: space-around;
+            padding: 1.5rem;
+        }
+
+        .social-link {
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            color: #888;
+            text-decoration: none;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .social-link::after {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: 50%;
+            border: 2px solid var(--accent);
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.3s;
+        }
+
+        .social-link:hover {
+            color: var(--accent);
+            border-color: var(--accent);
+            transform: translateY(-5px);
+        }
+
+        .social-link:hover::after {
+            opacity: 1;
+            transform: scale(1.2);
+        }
+
+        /* TECH ARSENAL 3D */
+        .tech-section {
+            min-height: 120vh; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            padding: 5rem 5%; position: relative;
+        }
+
+        .section-header { text-align: center; margin-bottom: 4rem; }
+        .section-header h2 {
+            font-size: clamp(2.5rem, 6vw, 5rem);
+            font-weight: 800; margin-bottom: 1rem;
+        }
+        .section-header p {
+            font-family: 'JetBrains Mono', monospace;
+            color: #666; font-size: 0.9rem; letter-spacing: 0.2em;
+        }
+
+        .sphere-container {
+            width: 100%; height: 700px; display: flex;
+            align-items: center; justify-content: center;
+            perspective: 1200px; position: relative;
+        }
+
+        .tag-sphere {
+            position: relative; width: 600px; height: 600px;
+            transform-style: preserve-3d;
+        }
+
+        .tech-tag {
+            position: absolute; top: 50%; left: 50%;
+            padding: 0.8rem 1.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem; font-weight: 600;
+            color: rgba(255, 255, 255, 0.7);
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px; white-space: nowrap;
+            cursor: pointer; transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+        .tech-tag:hover {
+            color: #fff; border-color: var(--accent);
+            background: rgba(0, 255, 136, 0.1);
+            transform: scale(1.1) !important;
+            z-index: 100 !important;
+        }
+
+        /* ENHANCED VERTICAL SCROLL PROJECTS */
+        .projects-section {
+            position: relative;
+            background: #000;
+        }
+
+        .project-item {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 8rem 5%;
+            overflow: hidden;
+        }
+
+        .project-bg {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+        }
+
+        .project-bg img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.1;
+            filter: grayscale(100%) brightness(0.5);
+        }
+
+        .project-content-wrapper {
+            position: relative;
+            z-index: 2;
+            max-width: 1400px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 6rem;
+            align-items: center;
+        }
+
+        .project-item:nth-child(even) .project-content-wrapper {
+            grid-template-columns: 0.8fr 1.2fr;
+        }
+
+        .project-visual-wrapper {
+            position: relative;
+            opacity: 0;
+            transform: translateY(100px);
+        }
+
+        .project-visual {
+            width: 100%;
+            aspect-ratio: 16/10;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            position: relative;
+            box-shadow: 0 30px 80px rgba(0,0,0,0.7);
+            transition: transform 0.5s ease;
+        }
+
+        .project-item:hover .project-visual {
+            transform: translateY(-10px);
+        }
+
+        .project-visual img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.8s ease;
+        }
+
+        .project-item:hover .project-visual img {
+            transform: scale(1.08);
+        }
+
+        .project-info {
+            opacity: 0;
+            transform: translateX(-50px);
+        }
+
+        .project-item:nth-child(even) .project-info {
+            transform: translateX(50px);
+        }
+
+        .project-tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem; color: var(--accent);
+            letter-spacing: 0.2em; margin-bottom: 1rem; display: block;
+            text-transform: uppercase;
+        }
+
+        .project-info h3 {
+            font-size: clamp(2.5rem, 5vw, 4.5rem);
+            font-weight: 900; margin-bottom: 1.5rem; line-height: 0.95;
+        }
+
+        .project-desc {
+            color: #aaa; line-height: 1.8;
+            font-size: 1.05rem; margin-bottom: 2.5rem;
+            max-width: 500px;
+        }
+
+        .tech-stack {
+            display: flex; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 3rem;
+        }
+        .tech-badge {
+            padding: 0.5rem 1.2rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            font-size: 0.85rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: #999;
+            border-radius: 4px;
+        }
+
+        /* CONTACT */
+        .contact-section { padding: 10rem 8%; background: #050505; }
+
+        .contact-grid {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 6rem; align-items: start;
+        }
+
+        .contact-info h2 {
+            font-size: clamp(2.5rem, 6vw, 5rem);
+            font-weight: 900; line-height: 1; margin-bottom: 2rem;
+        }
+
+        .contact-details { margin-top: 3rem; }
+        .detail-item { margin-bottom: 2rem; }
+        .detail-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem; color: #666;
+            letter-spacing: 0.2em; margin-bottom: 0.5rem; display: block;
+        }
+        .detail-value {
+            font-size: 1.3rem; color: #fff; text-decoration: none;
+            display: inline-block; transition: 0.3s;
+        }
+        .detail-value:hover { color: var(--accent); }
+
+        .contact-form {
+            display: flex; flex-direction: column; gap: 1.5rem;
+        }
+
+        input, textarea {
+            width: 100%; padding: 1.5rem; background: #000;
+            border: 1px solid rgba(255, 255, 255, 0.2); color: #fff;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1rem; transition: 0.3s;
+        }
+        input:focus, textarea:focus {
+            outline: none; border-color: var(--accent); background: #111;
+        }
+        textarea { height: 180px; resize: vertical; }
+
+        button[type="submit"] {
+            padding: 1.5rem; background: #fff; color: #000;
+            border: none; font-weight: 800; font-size: 1rem;
+            text-transform: uppercase; letter-spacing: 0.1em;
+            cursor: pointer; transition: 0.3s;
+        }
+        button[type="submit"]:hover { background: var(--accent); }
+
+        /* FOOTER */
+        footer {
+            padding: 3rem 8%; border-top: 1px solid var(--border);
+            text-align: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem; color: #666;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 1200px) {
+            .hero {
+                grid-template-columns: 1fr;
+                gap: 3rem;
+            }
+            .hero-widgets {
+                padding-right: 0;
+                flex-direction: row;
+                justify-content: space-between;
+            }
+            .widget {
+                flex: 1;
+            }
+            .stats-widget {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .hero { padding: 0 5%; }
+            .hero-widgets {
+                flex-direction: column;
+            }
+            .contact-grid { grid-template-columns: 1fr; gap: 3rem; }
+            .sphere-container { height: 500px; }
+            .tag-sphere { width: 400px; height: 400px; }
+            .tech-tag { font-size: 0.85rem; padding: 0.5rem 1rem; }
+            .project-content-wrapper,
+            .project-item:nth-child(even) .project-content-wrapper {
+                grid-template-columns: 1fr;
+                gap: 3rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="grain"></div>
+    <div class="cursor"></div>
+
+    <!-- GLITCH LOADER -->
+    <div class="loader">
+        <div class="glitch-text" data-text="ANSH GUPTA">ANSH GUPTA</div>
+        <div class="scanline"></div>
+    </div>
+
+    <div id="webgl-bg"></div>
+
+    <!-- HERO WITH WIDGETS -->
+    <section class="hero">
+        <div class="hero-content">
+            <div class="hero-label">AVAILABLE FOR FREELANCE</div>
+            <h1><span>ANSH</span><span>GUPTA</span></h1>
+            <p class="hero-subtitle">
+                Building next-generation web experiences with AI, 3D graphics, and performance-first engineering.
+            </p>
+            <div class="learning-badge">
+                🌱 Ever green learner currently mastering AI/ML and backend with frontend improvements
+            </div>
+            <div class="cta-buttons">
+                <a href="#contact" class="btn btn-primary">Start a Project</a>
+                <a href="#projects" class="btn btn-secondary">View Work</a>
+            </div>
+        </div>
+
+        <!-- INTERACTIVE WIDGETS -->
+        <div class="hero-widgets">
+            <!-- 1. LIVE CLOCK -->
+            <div class="widget clock-widget">
+                <div class="clock-time" id="clock">00:00:00</div>
+                <div class="clock-label">IST — India</div>
+            </div>
+
+            <!-- 2. ANIMATED STATS -->
+            <div class="widget stats-widget">
+                <div class="stat-item">
+                    <div class="stat-number" data-target="3">0</div>
+                    <div class="stat-label">Projects</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" data-target="2">0</div>
+                    <div class="stat-label">Years Exp</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" data-target="100">0</div>
+                    <div class="stat-label">% Uptime</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" data-target="24">0</div>
+                    <div class="stat-label">Tech Stack</div>
+                </div>
+            </div>
+
+            <!-- 3. SOCIAL LINKS - FIVERR, X, EMAIL -->
+            <div class="widget links-widget">
+                <a href="https://www.fiverr.com/s/ak2zGNp" target="_blank" class="social-link" title="Fiverr">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M23.004 15.588a.995.995 0 1 0 .001-1.99.995.995 0 0 0-.001 1.99zm-3.036-2.816h-1.522v-1.279h-1.415v1.279h-1.522v1.416h1.522v1.279h1.415v-1.279h1.522v-1.416zm-6.92.835l-.735-.027c-.564 0-1.013.303-1.013.833v1.592h1.748v-1.592c0-.53-.449-.806-1.013-.806l.012-.001zm-4.653-.027c-.706 0-1.142.387-1.142.906h1.983c-.001-.519-.437-.906-1.142-.906h.301zm-4.653.027l-.735-.027c-.564 0-1.013.303-1.013.833v1.592h1.748v-1.592c0-.53-.449-.806-1.013-.806l.013-.001zM8.35 9.33h-1.55v8.157h2.964v-1.416H8.35zm8.157 5.741c-.438 0-.78-.273-.992-.766l-.048-.106h2.054l-.02-.112c-.073-.402-.14-.61-.29-.815a1.46 1.46 0 0 0-1.123-.613l-.142-.003h-.012l.021.001h-.012c-.87.001-1.537.627-1.717 1.611a2.47 2.47 0 0 0-.034.424v.092c0 .988.668 1.7 1.62 1.7l.106-.004h.028l.103-.009a1.48 1.48 0 0 0 1.115-.633l.039-.052.007-.01-1.161-.646-.01.017c-.164.283-.424.424-.727.424l-.004.001zm-4.653 0c-.438 0-.78-.273-.992-.766l-.048-.106h2.054l-.02-.112c-.073-.402-.14-.61-.29-.815a1.46 1.46 0 0 0-1.123-.613l-.142-.003h-.012l.021.001h-.012c-.87.001-1.537.627-1.717 1.611a2.47 2.47 0 0 0-.034.424v.092c0 .988.668 1.7 1.62 1.7l.106-.004h.028l.103-.009a1.48 1.48 0 0 0 1.115-.633l.039-.052.007-.01-1.161-.646-.01.017c-.164.283-.424.424-.727.424l-.004.001zM3.742 12.76h-1.55v4.727h2.964v-1.416H3.742zm14.49-4.588c-.438 0-.78-.273-.992-.766l-.048-.106h2.054l-.02-.112c-.073-.402-.14-.61-.29-.815a1.46 1.46 0 0 0-1.123-.613l-.142-.003h-.012l.021.001h-.012c-.87.001-1.537.627-1.717 1.611a2.47 2.47 0 0 0-.034.424v.092c0 .988.668 1.7 1.62 1.7l.106-.004h.028l.103-.009a1.48 1.48 0 0 0 1.115-.633l.039-.052.007-.01-1.161-.646-.01.017c-.164.283-.424.424-.727.424l-.004.001z"/>
+                    </svg>
+                </a>
+                <a href="https://x.com/AnshGup44323887" target="_blank" class="social-link" title="X (Twitter)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                </a>
+                <a href="mailto:thedreamlayer@gmail.com" class="social-link" title="Email">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M0 3v18h24v-18h-24zm21.518 2l-9.518 7.713-9.518-7.713h19.036zm-19.518 14v-11.817l10 8.104 10-8.104v11.817h-20z"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- TECH ARSENAL -->
+    <section class="tech-section">
+        <div class="section-header">
+            <h2>THE ARSENAL</h2>
+            <p>INTERACT TO EXPLORE MY TECH STACK</p>
+        </div>
+        <div class="sphere-container">
+            <div class="tag-sphere" id="tagSphere"></div>
+        </div>
+    </section>
+
+    <!-- ENHANCED PROJECTS -->
+    <section class="projects-section" id="projects">
+        <!-- Project 1 -->
+        <div class="project-item">
+            <div class="project-bg">
+                <img src="https://images.unsplash.com/photo-1547658719-da2b51169166?w=1920&q=80" alt="Modern Web">
+            </div>
+            <div class="project-content-wrapper">
+                <div class="project-visual-wrapper">
+                    <div class="project-visual">
+                        <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1400&q=80" alt="The Dream Layer Dashboard">
+                    </div>
+                </div>
+                <div class="project-info">
+                    <span class="project-tag">Personal Brand // Agency Site</span>
+                    <h3>The Dream Layer</h3>
+                    <p class="project-desc">
+                        A cinematic agency portfolio featuring custom Three.js particles, scroll-jacking, 
+                        and a terminal-style boot sequence. Optimized for 60fps performance.
+                    </p>
+                    <div class="tech-stack">
+                        <span class="tech-badge">Next.js</span>
+                        <span class="tech-badge">Three.js</span>
+                        <span class="tech-badge">GSAP</span>
+                        <span class="tech-badge">WebGL</span>
+                    </div>
+                    <a href="https://thedreamlayer.vercel.app/" target="_blank" class="btn btn-primary">View Live</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Project 2 - NEW PLUMBER PROJECT -->
+        <div class="project-item">
+            <div class="project-bg">
+                <img src="https://images.unsplash.com/photo-1585704032915-c3400ca199e7?w=1920&q=80" alt="Plumbing Services">
+            </div>
+            <div class="project-content-wrapper">
+                <div class="project-info">
+                    <span class="project-tag">Service Business // Local SEO</span>
+                    <h3>Plumber Pro</h3>
+                    <p class="project-desc">
+                        Professional plumbing services website with instant quote calculator, 
+                        service area maps, and emergency contact system. Mobile-first design with local SEO optimization.
+                    </p>
+                    <div class="tech-stack">
+                        <span class="tech-badge">React</span>
+                        <span class="tech-badge">Next.js</span>
+                        <span class="tech-badge">Tailwind</span>
+                        <span class="tech-badge">Google Maps</span>
+                    </div>
+                    <a href="https://plumberdemo.vercel.app/" target="_blank" class="btn btn-primary">View Live</a>
+                </div>
+                <div class="project-visual-wrapper">
+                    <div class="project-visual">
+                        <img src="https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?w=1400&q=80" alt="Plumbing Tools">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Project 3 - AI Chatbot -->
+        <div class="project-item">
+            <div class="project-bg">
+                <img src="https://images.unsplash.com/photo-1677442136019-21780ecad995?w=1920&q=80" alt="AI Neural">
+            </div>
+            <div class="project-content-wrapper">
+                <div class="project-visual-wrapper">
+                    <div class="project-visual">
+                        <img src="https://images.unsplash.com/photo-1655635643532-fa9ba2648cbe?w=1400&q=80" alt="AI Interface">
+                    </div>
+                </div>
+                <div class="project-info">
+                    <span class="project-tag">AI Engineering // RAG System</span>
+                    <h3>AI Chatbot</h3>
+                    <p class="project-desc">
+                        Enterprise RAG chatbot with LangChain and vector databases. 
+                        Semantic search with sub-400ms latency and context-aware responses.
+                    </p>
+                    <div class="tech-stack">
+                        <span class="tech-badge">Python</span>
+                        <span class="tech-badge">LangChain</span>
+                        <span class="tech-badge">OpenAI</span>
+                        <span class="tech-badge">Pinecone</span>
+                    </div>
+                    <a href="#contact" class="btn btn-secondary">Request Demo</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Project 4 - Brew & Bite -->
+        <div class="project-item">
+            <div class="project-bg">
+                <img src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1920&q=80" alt="Coffee Shop">
+            </div>
+            <div class="project-content-wrapper">
+                <div class="project-info">
+                    <span class="project-tag">E-Commerce // Full Stack</span>
+                    <h3>Brew & Bite</h3>
+                    <p class="project-desc">
+                        Molecular gastronomy cafe with custom cart logic and automated processing. 
+                        Integrated Stripe payments and Make.com webhooks.
+                    </p>
+                    <div class="tech-stack">
+                        <span class="tech-badge">React</span>
+                        <span class="tech-badge">Firebase</span>
+                        <span class="tech-badge">Stripe</span>
+                        <span class="tech-badge">Make.com</span>
+                    </div>
+                    <a href="https://brewandbitedemo.vercel.app/" target="_blank" class="btn btn-primary">View Live</a>
+                </div>
+                <div class="project-visual-wrapper">
+                    <div class="project-visual">
+                        <img src="https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=1400&q=80" alt="Cafe Interior">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="contact-section" id="contact">
+        <div class="contact-grid">
+            <div class="contact-info">
+                <h2>LET'S BUILD SOMETHING GREAT</h2>
+                <p style="color:#888;line-height:1.8;margin-top:1.5rem;">
+                    Available for freelance projects and full-time opportunities. 
+                    Let's discuss your next breakthrough.
+                </p>
+                <div class="contact-details">
+                    <div class="detail-item">
+                        <span class="detail-label">EMAIL</span>
+                        <a href="mailto:thedreamlayer@gmail.com" class="detail-value">thedreamlayer@gmail.com</a>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">PHONE</span>
+                        <a href="tel:+918369182574" class="detail-value">+91 8369 182 574</a>
+                    </div>
+                </div>
+            </div>
+
+            <form class="contact-form" id="contactForm">
+                <input type="text" id="name" placeholder="Your Name" required>
+                <input type="email" id="email" placeholder="Your Email" required>
+                <input type="text" id="subject" placeholder="Project Type">
+                <textarea id="message" placeholder="Tell me about your project..." required></textarea>
+                <button type="submit" id="submitBtn">Send Message</button>
+            </form>
+        </div>
+    </section>
+
+    <footer>
+        <p>© 2025 ANSH GUPTA // THE DREAM LAYER // ALL RIGHTS RESERVED</p>
+    </footer>
+
+    <script>
+        const cursor = document.querySelector('.cursor');
+        let cursorX = 0, cursorY = 0;
+        document.addEventListener('mousemove', e => { cursorX = e.clientX; cursorY = e.clientY; });
+        function updateCursor() {
+            cursor.style.left = cursorX + 'px';
+            cursor.style.top = cursorY + 'px';
+            requestAnimationFrame(updateCursor);
+        }
+        updateCursor();
+
+        document.querySelectorAll('a, button, .tech-tag, .project-visual, .widget').forEach(el => {
+            el.addEventListener('mouseenter', () => cursor.classList.add('active'));
+            el.addEventListener('mouseleave', () => cursor.classList.remove('active'));
+        });
+
+        // GLITCH LOADER
+        setTimeout(() => {
+            gsap.to('.loader', {
+                opacity: 0, duration: 0.5, ease: 'power2.inOut',
+                onComplete: () => { document.querySelector('.loader').style.display = 'none'; }
+            });
+            gsap.to('#webgl-bg', { opacity: 1, duration: 1 });
+            init3D();
+            startClock();
+            animateStats();
+        }, 2500);
+
+        // 1. LIVE CLOCK
+        function startClock() {
+            function updateClock() {
+                const now = new Date();
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                document.getElementById('clock').textContent = `${hours}:${minutes}:${seconds}`;
+            }
+            updateClock();
+            setInterval(updateClock, 1000);
+        }
+
+        // 2. ANIMATED STATS
+        function animateStats() {
+            const stats = document.querySelectorAll('.stat-number');
+            stats.forEach(stat => {
+                const target = parseInt(stat.getAttribute('data-target'));
+                const duration = 2000;
+                const increment = target / (duration / 16);
+                let current = 0;
+
+                const timer = setInterval(() => {
+                    current += increment;
+                    if (current >= target) {
+                        stat.textContent = target + (target === 100 ? '%' : '+');
+                        clearInterval(timer);
+                    } else {
+                        stat.textContent = Math.floor(current) + (target === 100 ? '%' : '+');
+                    }
+                }, 16);
+            });
+        }
+
+        function init3D() {
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('webgl-bg').appendChild(renderer.domElement);
+            camera.position.z = 5;
+
+            const particlesGeometry = new THREE.BufferGeometry();
+            const count = 2000;
+            const positions = new Float32Array(count * 3);
+            for(let i = 0; i < count * 3; i++) positions[i] = (Math.random() - 0.5) * 15;
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const particlesMaterial = new THREE.PointsMaterial({ size: 0.015, color: 0x888888, transparent: true, opacity: 0.6 });
+            const particles = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particles);
+
+            let mouseX = 0, mouseY = 0;
+            document.addEventListener('mousemove', e => {
+                mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+                mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+            });
+
+            function animate() {
+                particles.rotation.y += 0.001;
+                particles.rotation.x = mouseY * 0.05;
+                particles.rotation.y += mouseX * 0.05;
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // 3D TAG SPHERE
+        const skills = [
+            "Next.js 14", "React 19", "TypeScript", "JavaScript",
+            "Three.js", "WebGL", "GSAP", "Framer Motion",
+            "Node.js", "Python", "FastAPI", "Express",
+            "LangChain", "OpenAI API", "Pinecone", "RAG",
+            "PostgreSQL", "Supabase", "Firebase", "MongoDB",
+            "Docker", "AWS", "Vercel", "Git",
+            "Tailwind CSS", "Blender", "Figma", "Webflow"
+        ];
+
+        const sphere = document.getElementById('tagSphere');
+        const radius = 280;
+        let angleX = 0, angleY = 0, targetX = 0, targetY = 0, isDragging = false;
+
+        skills.forEach((skill, i) => {
+            const tag = document.createElement('div');
+            tag.className = 'tech-tag';
+            tag.textContent = skill;
+            sphere.appendChild(tag);
+
+            const phi = Math.acos(-1 + (2 * i) / skills.length);
+            const theta = Math.sqrt(skills.length * Math.PI) * phi;
+
+            tag.dataset.x = radius * Math.cos(theta) * Math.sin(phi);
+            tag.dataset.y = radius * Math.sin(theta) * Math.sin(phi);
+            tag.dataset.z = radius * Math.cos(phi);
+        });
+
+        sphere.addEventListener('mousedown', () => isDragging = true);
+        document.addEventListener('mouseup', () => isDragging = false);
+        document.addEventListener('mousemove', e => {
+            if (isDragging) {
+                targetX += e.movementY * 0.005;
+                targetY += e.movementX * 0.005;
+            }
+        });
+
+        function rotateSphere() {
+            if (!isDragging) targetY += 0.002;
+            angleX += (targetX - angleX) * 0.05;
+            angleY += (targetY - angleY) * 0.05;
+
+            document.querySelectorAll('.tech-tag').forEach(tag => {
+                const x = parseFloat(tag.dataset.x);
+                const y = parseFloat(tag.dataset.y);
+                const z = parseFloat(tag.dataset.z);
+
+                const cosX = Math.cos(angleX), sinX = Math.sin(angleX);
+                const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
+
+                const y1 = y * cosX - z * sinX;
+                const z1 = y * sinX + z * cosX;
+                const x1 = x * cosY - z1 * sinY;
+                const z2 = x * sinY + z1 * cosY;
+
+                const scale = 700 / (700 - z2);
+                const opacity = (z2 + radius) / (radius * 2);
+
+                tag.style.transform = `translate(-50%, -50%) translate3d(${x1}px, ${y1}px, ${z2}px) scale(${scale})`;
+                tag.style.opacity = Math.max(0.2, Math.min(1, opacity));
+                tag.style.zIndex = Math.floor(z2);
+            });
+
+            requestAnimationFrame(rotateSphere);
+        }
+        rotateSphere();
+
+        // ENHANCED PROJECT SCROLL ANIMATIONS
+        gsap.registerPlugin(ScrollTrigger);
+
+        document.querySelectorAll('.project-item').forEach((project, index) => {
+            const visual = project.querySelector('.project-visual-wrapper');
+            const info = project.querySelector('.project-info');
+            const bg = project.querySelector('.project-bg img');
+
+            gsap.to(visual, {
+                y: 0, opacity: 1, duration: 1.2, ease: 'power3.out',
+                scrollTrigger: { trigger: project, start: 'top 70%', end: 'top 30%', scrub: 1 }
+            });
+
+            gsap.to(info, {
+                x: 0, opacity: 1, duration: 1, ease: 'power3.out',
+                scrollTrigger: { trigger: project, start: 'top 70%', end: 'top 30%', scrub: 1 }
+            });
+
+            gsap.to(bg, {
+                y: 100, scale: 1.1,
+                scrollTrigger: { trigger: project, start: 'top bottom', end: 'bottom top', scrub: 1.5 }
+            });
+        });
+
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) target.scrollIntoView({ behavior: 'smooth' });
+            });
+        });
+
+        const form = document.getElementById('contactForm');
+        const btn = document.getElementById('submitBtn');
+        const WEBHOOK_URL = 'https://hook.eu2.make.com/9fn6eawzbq5skurxq2pg7qzkno33uudk';
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const originalText = btn.textContent;
+            btn.textContent = 'SENDING...';
+            btn.style.opacity = '0.5';
+
+            const formData = {
+                name: document.getElementById('name').value,
+                email: document.getElementById('email').value,
+                subject: document.getElementById('subject').value,
+                message: document.getElementById('message').value
+            };
+
+            try {
+                await fetch(WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                btn.textContent = 'MESSAGE SENT ✓';
+                btn.style.background = 'var(--accent)';
+                form.reset();
+
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.style.background = '#fff';
+                    btn.style.opacity = '1';
+                }, 3000);
+            } catch (error) {
+                btn.textContent = 'ERROR - TRY AGAIN';
+                btn.style.background = '#ff3333';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.style.background = '#fff';
+                    btn.style.opacity = '1';
+                }, 3000);
+            }
+        });
+    </script>
+</body>
+</html>
